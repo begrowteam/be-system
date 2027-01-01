@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0b0b">
+<title>BE SYSTEM · Entrar</title>
+<meta property="og:title" content="BE SYSTEM · BeGrow Team"><meta property="og:description" content="El sistema de tu empresa. Entra con tu usuario y tu contraseña."><meta property="og:url" content="https://begrowteam.github.io/be-system/entrar.html"><meta property="og:image" content="https://begrowteam.github.io/be-system/portada.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#0b0b0b;color:#f4f1ea;font:16px/1.45 Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:380px}
+#firma{display:flex;justify-content:center;margin-bottom:28px;color:#f4f1ea}
+h1{font-size:22px;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 22px;color:#a8a39a;font-size:14px}
+label{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#a8a39a;margin:14px 0 6px}
+input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid #2c2a27;background:#151413;color:inherit;font:inherit;outline:none}
+input:focus{border-color:#EA5228}
+.clave{position:relative}.clave button{position:absolute;right:6px;top:6px;bottom:6px;padding:0 10px;border:0;background:none;color:#a8a39a;font:inherit;font-size:13px;cursor:pointer}
+#ir{width:100%;margin-top:22px;padding:14px;border:0;border-radius:10px;background:#EA5228;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#ir:disabled{opacity:.55;cursor:default}
+#msg{min-height:20px;margin-top:14px;font-size:14px;color:#ff9c80}
+#lista{display:grid;gap:8px;margin-top:8px}
+#lista button{padding:13px 14px;text-align:left;border-radius:10px;border:1px solid #2c2a27;background:#151413;color:inherit;font:inherit;cursor:pointer}
+#lista button:hover{border-color:#EA5228}
+footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
+#firma .be-txt b{color:#f4f1ea}#firma .be-txt small{color:#a8a39a}
+.linea{height:3px;width:44px;background:#EA5228;border-radius:2px;margin:0 0 18px}
+</style></head><body>
+<main>
+  <div id="firma"></div>
+  <div class="linea"></div>
+  <section id="paso1">
+    <h1>Entra a tu empresa</h1>
+    <p>Usa el usuario y la contraseña que te dio BeGrow Team.</p>
+    <form id="f" autocomplete="on">
+      <label for="u">Usuario</label>
+      <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="c">Contraseña</label>
+      <div class="clave"><input id="c" name="password" type="password" autocomplete="current-password" required><button type="button" id="ver">Ver</button></div>
+      <button id="ir">Entrar</button>
+    </form>
+  </section>
+  <section id="paso2" hidden>
+    <h1>¿A cuál empresa entras?</h1>
+    <p>Tu cuenta es de BeGrow Team y ve todas.</p>
+    <div id="lista"></div>
+  </section>
+  <div id="msg" role="alert"></div>
+  <footer>Hecho con BE SYSTEM · BeGrow Team</footer>
+</main>
+<script src="sistema/fuentes.js"></script><script src="sistema/be.js"></script><script src="sistema/nube-config.js?v=1"></script>
+<script>
+(function(){
+  const C=window.BE_NUBE||{}, $=s=>document.querySelector(s), msg=t=>{$('#msg').textContent=t||''};
+  try{ $('#firma').innerHTML=typeof beFirma==='function'?beFirma():'<b>BE SYSTEM</b>' }catch{ $('#firma').innerHTML='<b>BE SYSTEM</b>' }
+  const FIJAS=['sistema-empresa-v1','mi-empresa','mi-logo','mis-inspi','mi-drive','be-bot-pasos'], propia=k=>FIJAS.includes(k)||k.startsWith('be-extra-');
+  if(!C.url||!C.llave){ msg('El sistema todavía no está conectado a la base. Escríbele a BeGrow Team.'); $('#ir').disabled=true; return }
+  try{ const s=JSON.parse(localStorage.getItem('be-sesion')||'null'); if(s&&s.refresh&&s.empresa){ location.replace('sistema/index.html'); return } }catch{}
+  $('#ver').onclick=()=>{ const c=$('#c'), v=c.type==='password'; c.type=v?'text':'password'; $('#ver').textContent=v?'Ocultar':'Ver' };
+  const api=(ruta,opc,tk)=>fetch(C.url+ruta,{...opc,headers:{apikey:C.llave,'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{}),...(opc&&opc.headers)}});
+  const slug=t=>t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+  async function abrir(j,e){
+    msg('Abriendo '+e.nombre+'…');
+    const r=await api('/rest/v1/be_datos?select=clave,valor&empresa_id=eq.'+e.id,{},j.access_token);
+    if(!r.ok) return msg('No se pudo abrir la empresa. Intenta otra vez.');
+    const filas=await r.json();
+    for(const k of Object.keys(localStorage)) if(propia(k)) localStorage.removeItem(k);
+    localStorage.removeItem('be-nube-sucio');
+    try{ for(const f of filas) if(propia(f.clave)&&f.valor!=null) localStorage.setItem(f.clave,f.valor) }catch{ return msg('Este navegador no tiene espacio para guardar. Libera espacio e intenta otra vez.') }
+    localStorage.setItem('be-sesion',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+j.expires_in,empresa:{id:e.id,nombre:e.nombre,slug:e.slug},visto:new Date().toISOString()}));
+    location.replace('sistema/index.html');
+  }
+
+  $('#f').onsubmit=async ev=>{
+    ev.preventDefault(); msg(''); const b=$('#ir'); b.disabled=true; b.textContent='Entrando…';
+    const fin=t=>{ msg(t); b.disabled=false; b.textContent='Entrar' };
+    try{
+      const u=$('#u').value.trim(), correo=u.includes('@')?u.toLowerCase():slug(u)+'@'+C.dominio;
+      const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:correo,password:$('#c').value})});
+      if(r.status===429) return fin('Muchos intentos seguidos. Espera un minuto y vuelve a intentar.');
+      if(!r.ok) return fin('El usuario o la contraseña no coinciden.');
+      const j=await r.json();
+      const e=await api('/rest/v1/be_empresas?select=id,slug,nombre&order=nombre',{},j.access_token);
+      const emp=e.ok?await e.json():[];
+      if(!emp.length) return fin('Tu cuenta todavía no tiene una empresa asignada. Escríbele a BeGrow Team.');
+      if(emp.length===1) return abrir(j,emp[0]);
+      $('#paso1').hidden=true; $('#paso2').hidden=false; const l=$('#lista'); l.textContent='';
+      for(const x of emp){ const bt=document.createElement('button'); bt.type='button'; bt.textContent=x.nombre; bt.onclick=()=>abrir(j,x); l.appendChild(bt) }
+    }catch{ fin('No hay conexión. Revisa el internet e intenta otra vez.') }
+  };
+})();
+</script>
+</body></html>
