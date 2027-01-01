@@ -54,9 +54,9 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
   if(!C.url||!C.llave){ msg('El sistema todavía no está conectado a la base. Escríbele a BeGrow Team.'); $('#ir').disabled=true; return }
   const sesion=()=>{ try{ const s=JSON.parse(localStorage.getItem('be-sesion')||'null'); return s&&s.refresh&&s.empresa?s:null }catch{ return null } };
   const CAMBIAR=/[?&]cambiar=1/.test(location.search); let eligiendo=CAMBIAR;
-  if(sesion()&&!CAMBIAR){ location.replace('sistema/index.html'); return }
+  if(sesion()&&!CAMBIAR){ location.replace('sistema/index.html?v=8'); return }
   /* Si la sesión se inicia en otra pestaña, esta entra sola. */
-  const mira=()=>{ if(!eligiendo&&sesion()) location.replace('sistema/index.html') };
+  const mira=()=>{ if(!eligiendo&&sesion()) location.replace('sistema/index.html?v=8') };
   addEventListener('storage',mira); addEventListener('focus',mira); addEventListener('visibilitychange',mira); addEventListener('pageshow',mira);
   try{ const u0=localStorage.getItem('be-usuario'); if(u0) $('#u').value=u0 }catch{}
   $('#ver').onclick=()=>{ const c=$('#c'), v=c.type==='password'; c.type=v?'text':'password'; $('#ver').textContent=v?'Ocultar':'Ver' };
@@ -73,7 +73,7 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
     try{ for(const f of filas) if(propia(f.clave)&&f.valor!=null) localStorage.setItem(f.clave,f.valor) }catch{ return msg('Este navegador no tiene espacio para guardar. Libera espacio e intenta otra vez.') }
     localStorage.setItem('be-sesion',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+j.expires_in,empresa:{id:e.id,nombre:e.nombre,slug:e.slug},varias:!!j.varias,visto:new Date().toISOString()}));
     localStorage.setItem('be-ultima',e.slug);
-    location.replace('sistema/index.html');
+    location.replace('sistema/index.html?v=8');
   }
 
   $('#f').onsubmit=async ev=>{

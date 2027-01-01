@@ -47,8 +47,9 @@
     subiendo = false; pinta(); if (sucio.size && estado !== 'mal') { clearTimeout(reloj); reloj = setTimeout(subir, 1500) }
   }
 
-  Storage.prototype.setItem = function (k, v) { set0.call(this, k, v); if (this === localStorage && propia(k)) marca(k) };
-  Storage.prototype.removeItem = function (k) { rem0.call(this, k); if (this === localStorage && propia(k)) marca(k) };
+  /* solo sube lo que de verdad cambió: al abrir, el sistema vuelve a guardar lo mismo y eso no debe pisar la nube */
+  Storage.prototype.setItem = function (k, v) { const era = this === localStorage && propia(k) ? this.getItem(k) : null; set0.call(this, k, v); if (this === localStorage && propia(k) && era !== String(v)) marca(k) };
+  Storage.prototype.removeItem = function (k) { const era = this === localStorage && propia(k) ? this.getItem(k) : null; rem0.call(this, k); if (this === localStorage && propia(k) && era !== null) marca(k) };
 
   /* Si la empresa guardó algo desde otro computador, se trae al abrir. */
   async function bajar() {
