@@ -77,15 +77,31 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
       const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:correo,password:$('#c').value})});
       if(r.status===429) return fin('Muchos intentos seguidos. Espera un minuto y vuelve a intentar.');
       if(!r.ok) return fin('El usuario o la contraseña no coinciden.');
-      const j=await r.json();
+      await seguir(await r.json(),fin);
+    }catch{ fin('No hay conexión. Revisa el internet e intenta otra vez.') }
+  };
+
+  async function seguir(j,fin){
       const e=await api('/rest/v1/be_empresas?select=id,slug,nombre&order=nombre',{},j.access_token);
       const emp=e.ok?await e.json():[];
       if(!emp.length) return fin('Tu cuenta todavía no tiene una empresa asignada. Escríbele a BeGrow Team.');
       if(emp.length===1) return abrir(j,emp[0]);
-      $('#paso1').hidden=true; $('#paso2').hidden=false; const l=$('#lista'); l.textContent='';
+      msg(''); $('#paso1').hidden=true; $('#paso2').hidden=false; const l=$('#lista'); l.textContent='';
       for(const x of emp){ const bt=document.createElement('button'); bt.type='button'; bt.textContent=x.nombre; bt.onclick=()=>abrir(j,x); l.appendChild(bt) }
-    }catch{ fin('No hay conexión. Revisa el internet e intenta otra vez.') }
-  };
+  }
+
+  /* Entrada sin escribir: el acceso del computador del dueño trae un pase de un solo uso. */
+  const pase=(location.hash.match(/^#pase=([A-Za-z0-9_-]+)$/)||[])[1];
+  if(pase){
+    history.replaceState(null,'',location.pathname);
+    (async()=>{ msg('Entrando…');
+      try{
+        const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:pase})});
+        if(!r.ok) return msg('Ese acceso ya se usó. Ábrelo otra vez desde el computador.');
+        await seguir(await r.json(),msg);
+      }catch{ msg('No hay conexión. Revisa el internet e intenta otra vez.') }
+    })();
+  }
 })();
 </script>
 </body></html>
