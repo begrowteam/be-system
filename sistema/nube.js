@@ -76,6 +76,9 @@
     const e = document.createElement('span'); e.id = 'nube-est';
     const s = document.createElement('button'); s.type = 'button'; s.textContent = 'Salir';
     s.onclick = async () => { s.disabled = true; clearTimeout(reloj); await subir(); if (sucio.size && !confirm('Hay cambios que no se han guardado en la nube porque no hay conexión. Si sales ahora se pierden. ¿Salir de todos modos?')) { s.disabled = false; return } try { await fetch(C.url + '/auth/v1/logout?scope=local', { method: 'POST', headers: await cab() }) } catch {} fuera() };
-    d.append(b, e, s); barra.insertBefore(d, document.getElementById('nueva')); pinta(); bajar();
+    d.append(b, e);
+    if (ses.varias) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Cambiar'; c.title = 'Entrar a otra de tus empresas';
+      c.onclick = async () => { c.disabled = true; clearTimeout(reloj); await subir(); if (sucio.size) { c.disabled = false; return alert('Hay cambios sin guardar en la nube porque no hay conexión. Espera a que diga Guardado.') } location.href = new URL('../entrar.html?cambiar=1', location.href).href }; d.append(c) }
+    d.append(s); barra.insertBefore(d, document.getElementById('nueva')); pinta(); bajar();
   });
 })();

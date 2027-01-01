@@ -52,7 +52,13 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
   try{ $('#firma').innerHTML=typeof beFirma==='function'?beFirma():'<b>BE SYSTEM</b>' }catch{ $('#firma').innerHTML='<b>BE SYSTEM</b>' }
   const FIJAS=['sistema-empresa-v1','mi-empresa','mi-logo','mis-inspi','mi-drive','be-bot-pasos'], propia=k=>FIJAS.includes(k)||k.startsWith('be-extra-');
   if(!C.url||!C.llave){ msg('El sistema todavía no está conectado a la base. Escríbele a BeGrow Team.'); $('#ir').disabled=true; return }
-  try{ const s=JSON.parse(localStorage.getItem('be-sesion')||'null'); if(s&&s.refresh&&s.empresa){ location.replace('sistema/index.html'); return } }catch{}
+  const sesion=()=>{ try{ const s=JSON.parse(localStorage.getItem('be-sesion')||'null'); return s&&s.refresh&&s.empresa?s:null }catch{ return null } };
+  const CAMBIAR=/[?&]cambiar=1/.test(location.search); let eligiendo=CAMBIAR;
+  if(sesion()&&!CAMBIAR){ location.replace('sistema/index.html'); return }
+  /* Si la sesión se inicia en otra pestaña, esta entra sola. */
+  const mira=()=>{ if(!eligiendo&&sesion()) location.replace('sistema/index.html') };
+  addEventListener('storage',mira); addEventListener('focus',mira); addEventListener('visibilitychange',mira); addEventListener('pageshow',mira);
+  try{ const u0=localStorage.getItem('be-usuario'); if(u0) $('#u').value=u0 }catch{}
   $('#ver').onclick=()=>{ const c=$('#c'), v=c.type==='password'; c.type=v?'text':'password'; $('#ver').textContent=v?'Ocultar':'Ver' };
   const api=(ruta,opc,tk)=>fetch(C.url+ruta,{...opc,headers:{apikey:C.llave,'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{}),...(opc&&opc.headers)}});
   const slug=t=>t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -65,7 +71,8 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
     for(const k of Object.keys(localStorage)) if(propia(k)) localStorage.removeItem(k);
     localStorage.removeItem('be-nube-sucio');
     try{ for(const f of filas) if(propia(f.clave)&&f.valor!=null) localStorage.setItem(f.clave,f.valor) }catch{ return msg('Este navegador no tiene espacio para guardar. Libera espacio e intenta otra vez.') }
-    localStorage.setItem('be-sesion',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+j.expires_in,empresa:{id:e.id,nombre:e.nombre,slug:e.slug},visto:new Date().toISOString()}));
+    localStorage.setItem('be-sesion',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+j.expires_in,empresa:{id:e.id,nombre:e.nombre,slug:e.slug},varias:!!j.varias,visto:new Date().toISOString()}));
+    localStorage.setItem('be-ultima',e.slug);
     location.replace('sistema/index.html');
   }
 
@@ -77,28 +84,43 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:#6f6b64}
       const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:correo,password:$('#c').value})});
       if(r.status===429) return fin('Muchos intentos seguidos. Espera un minuto y vuelve a intentar.');
       if(!r.ok) return fin('El usuario o la contraseña no coinciden.');
+      try{ localStorage.setItem('be-usuario',u) }catch{}
       await seguir(await r.json(),fin);
     }catch{ fin('No hay conexión. Revisa el internet e intenta otra vez.') }
   };
 
-  async function seguir(j,fin){
+  async function seguir(j,fin,pref){
       const e=await api('/rest/v1/be_empresas?select=id,slug,nombre&order=nombre',{},j.access_token);
       const emp=e.ok?await e.json():[];
       if(!emp.length) return fin('Tu cuenta todavía no tiene una empresa asignada. Escríbele a BeGrow Team.');
+      j.varias=emp.length>1;
       if(emp.length===1) return abrir(j,emp[0]);
-      msg(''); $('#paso1').hidden=true; $('#paso2').hidden=false; const l=$('#lista'); l.textContent='';
+      const p=pref&&emp.find(x=>x.slug===pref); if(p) return abrir(j,p);
+      eligiendo=true; msg(''); $('#paso1').hidden=true; $('#paso2').hidden=false; const l=$('#lista'); l.textContent='';
       for(const x of emp){ const bt=document.createElement('button'); bt.type='button'; bt.textContent=x.nombre; bt.onclick=()=>abrir(j,x); l.appendChild(bt) }
   }
 
   /* Entrada sin escribir: el acceso del computador del dueño trae un pase de un solo uso. */
-  const pase=(location.hash.match(/^#pase=([A-Za-z0-9_-]+)$/)||[])[1];
+  const hm=location.hash.match(/^#pase=([A-Za-z0-9_-]+)(?:&e=([a-z0-9-]+))?$/)||[], pase=hm[1];
+  if(CAMBIAR&&!pase){
+    const s0=sesion(); history.replaceState(null,'',location.pathname);
+    if(!s0) eligiendo=false; else (async()=>{ msg('Cargando tus empresas…');
+      try{
+        const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s0.refresh})});
+        if(!r.ok){ localStorage.removeItem('be-sesion'); eligiendo=false; return msg('Tu sesión venció. Entra otra vez.') }
+        const j=await r.json();
+        localStorage.setItem('be-sesion',JSON.stringify({...s0,access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+j.expires_in}));
+        await seguir(j,msg);
+      }catch{ msg('No hay conexión. Revisa el internet e intenta otra vez.') }
+    })();
+  }
   if(pase){
     history.replaceState(null,'',location.pathname);
     (async()=>{ msg('Entrando…');
       try{
         const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:pase})});
         if(!r.ok) return msg('Ese acceso ya se usó. Ábrelo otra vez desde el computador.');
-        await seguir(await r.json(),msg);
+        await seguir(await r.json(),msg,localStorage.getItem('be-ultima')||hm[2]);
       }catch{ msg('No hay conexión. Revisa el internet e intenta otra vez.') }
     })();
   }
